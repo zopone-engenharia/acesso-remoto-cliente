@@ -117,8 +117,18 @@ const CHARS: &[char] = &[
     'm', 'n', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z',
 ];
 
-pub const RENDEZVOUS_SERVERS: &[&str] = &["rs-ny.rustdesk.com"];
-pub const RS_PUB_KEY: &str = "OeVuKk5nlHiXp+APNn0Y3pC1Iwpwn44JGqrQCsWqmBw=";
+// Zopone: servidor e chave do servidor proprio, embutidos na compilacao pelas variaveis de ambiente
+// ZOPONE_RD_HOST e ZOPONE_RD_KEY (secrets do GitHub Actions; nunca no fonte). Sem elas o cliente fica sem
+// servidor nenhum (nunca cai no servidor publico do RustDesk); o workflow para antes de compilar.
+pub const ZOPONE_RD_HOST: &str = match option_env!("ZOPONE_RD_HOST") {
+    Some(v) => v,
+    None => "",
+};
+pub const RENDEZVOUS_SERVERS: &[&str] = &[ZOPONE_RD_HOST];
+pub const RS_PUB_KEY: &str = match option_env!("ZOPONE_RD_KEY") {
+    Some(v) => v,
+    None => "",
+};
 
 pub const RENDEZVOUS_PORT: i32 = 21116;
 pub const RELAY_PORT: i32 = 21117;

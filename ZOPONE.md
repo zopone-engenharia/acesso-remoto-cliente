@@ -1,0 +1,75 @@
+# Acesso Remoto Zopone: build, prova e atualização
+
+## O que a Zopone mudou (sobre a branch `upstream`)
+
+| Arquivo | Mudança |
+|---|---|
+| `libs/hbb_common/src/config.rs` | `RENDEZVOUS_SERVERS` e `RS_PUB_KEY` vêm de `option_env!("ZOPONE_RD_HOST")` e `option_env!("ZOPONE_RD_KEY")`. Sem elas, o cliente fica sem servidor (nunca cai no público) |
+| `src/common.rs` | `ZOPONE_DISPLAY_NAME`/`get_display_name()`; `load_zopone_settings()` (esconde servidor, proxy, websocket e "powered by"; `disable-account`; `enable-check-update=N`); `check_software_update()` não faz nada |
+| `src/lang.rs`, `src/tray.rs`, `src/flutter_ffi.rs` (`main_get_app_name_sync`), `src/flutter.rs` (`get_rustdesk_app_name`) | textos, bandeja, título da janela e a busca da janela aberta usam o nome visível |
+| `flutter/lib/common.dart`, `flutter/lib/desktop/pages/server_page.dart` | verde da Zopone (`#008143`, `#00882D`, `#2DB459`) no lugar do azul |
+| `flutter/lib/desktop/pages/desktop_setting_page.dart` | "Sobre": link do fonte deste repositório e aviso de modificação, no lugar dos links do site do RustDesk |
+| `flutter/windows/runner/Runner.rc`, `Cargo.toml`, `libs/portable/Cargo.toml` | versão do exe: produto e descrição "Acesso Remoto Zopone", empresa Zopone |
+| `res/icon.ico`, `res/tray-icon.ico`, `flutter/windows/runner/resources/app_icon.ico`, `flutter/assets/icon.svg` | ícone da Zopone (o `zopone.ico` e o `zopone-favicon.svg` do instalador Acesso Remoto Zopone) |
+| `.github/` | só o workflow `zopone-windows.yml` e o `third-party-RustDeskTempTopMostWindow.yml` que ele usa |
+
+Fica igual de propósito: `APP_NAME = "RustDesk"`, por isso `%APPDATA%\RustDesk\config\RustDesk*.toml`,
+`%LOCALAPPDATA%\rustdesk` (portátil), serviço, pasta de instalação e `rustdesk://`. O app de PC do SmartCIC e o instalador
+dependem desses caminhos. `approve-mode`, `verification-method` e a senha também não são fixados: quem os grava são o app
+de PC (aceite / acesso da TI sem aceite) e o instalador.
+
+## Build
+
+1. Secrets do repositório (Settings > Secrets and variables > Actions): `ZOPONE_RD_HOST` e `ZOPONE_RD_KEY` (chave pública
+   do servidor, 44 caracteres). O job `segredos` para o workflow sem eles.
+2. Actions > "Acesso Remoto Zopone (Windows x64)" > Run workflow (ou tag `zopone-*`).
+3. Artefato `acesso-remoto-zopone-windows-x64` (90 dias):
+   - `acesso-remoto-zopone-<versão>-x64-<build>.exe`: o portátil (desempacota em `%LOCALAPPDATA%\rustdesk` e abre);
+   - `.sha256` dele e `-arquivos.sha256` com os exe/dll que ele desempacota.
+   O workflow confere que o host está na `librustdesk.dll` e que o servidor público não está.
+Duração: ~1–1,5 h no primeiro build (vcpkg do zero), menos com cache.
+
+## Prova antes de distribuir
+
+Numa máquina sem o RustDesk instalado, com usuário **sem admin**:
+1. abrir o exe: nenhum pedido de admin; janela, barra de tarefas e bandeja com o nome e o ícone da Zopone;
+2. Configurações > Rede: sem a tela de servidor; o ID aparece (registrado no servidor da Zopone, sem config externa);
+3. conectar a partir da TI: o pedido de aceite aparece e funciona; com a senha gravada pelo app de PC, entra sem aceite;
+4. sem aviso de nova versão e sem acesso a `api.rustdesk.com`;
+5. antivírus: o Defender **ligado** não barra (abrir e conectar); o Bitdefender não barra (ou barra e a exceção resolve).
+
+## Assinatura e antivírus
+
+Decisão (17/12/2026): **o exe sai sem assinatura Authenticode** por enquanto. Consequências:
+- SmartScreen: só avisa em arquivo baixado da internet. O portátil que o app de PC do SmartCIC copia dos recursos dele não
+  tem essa marca, então não há aviso.
+- Bitdefender (GravityZone): exe novo sem reputação pode ser negado ("Acesso negado"). A TI pede/cria a exceção no console:
+  - **onde**: GravityZone > Configuration > Exclusions (lista de exclusões ligada à política das estações) ou, na
+    política, Antimalware > Settings > Custom Exclusions;
+  - **tipo**: *File hash* (SHA-256), um por arquivo: o do exe portátil e os do `-arquivos.sha256` (pelo menos
+    `rustdesk.exe` e `librustdesk.dll`, que rodam de `%LOCALAPPDATA%\rustdesk`);
+  - **módulos**: On-access e Advanced Threat Control;
+  - **não usar** exceção por pasta (`%LOCALAPPDATA%\rustdesk` é gravável pelo usuário: qualquer exe ali passaria);
+  - refazer a cada build novo (o hash muda).
+- Defender: se marcar, enviar como falso positivo em https://www.microsoft.com/wdsi/filesubmission (software de empresa).
+
+Com um certificado de assinatura de código no futuro, a exceção pode passar a ser pelo certificado (*Certificate
+thumbprint*) e não precisa ser refeita a cada versão.
+
+## Atualizar para uma versão nova do RustDesk
+
+1. Só por correção de segurança ou necessidade real (as versões saem a cada 1–2 meses).
+2. Num clone deste repo:
+   ```bash
+   git checkout upstream
+   # copiar o fonte da tag nova do rustdesk/rustdesk, com o libs/hbb_common do commit do submódulo, sem .gitmodules
+   git add -A -f            # -f: o .gitignore do RustDesk ignora *svg/*png que o upstream rastreia
+   git commit -m "RustDesk <x.y.z> (upstream)"
+   git checkout main && git rebase upstream   # ou merge; resolver conflitos nos arquivos da tabela acima
+   ```
+   Conferir que o `upstream` tem os mesmos blobs da tag oficial (`git ls-tree -r` dos dois).
+3. Atualizar as versões no topo do `zopone-windows.yml` pelo `flutter-build.yml` e `bridge.yml` da tag nova (Rust, LLVM,
+   Flutter, vcpkg, bridge) e o `VERSION`.
+4. Build, prova (acima) e exceção no antivírus pelos hashes novos.
+5. Trocar o exe e o sha256 nos consumidores: app de PC do SmartCIC (`src-tauri/rustdesk/`) e, quando migrar, o instalador
+   Acesso Remoto Zopone.

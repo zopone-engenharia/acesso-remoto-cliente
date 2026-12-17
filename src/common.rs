@@ -939,6 +939,11 @@ pub fn is_modifier(evt: &KeyEvent) -> bool {
 }
 
 pub fn check_software_update() {
+    // Zopone: o cliente nunca consulta api.rustdesk.com nem mostra o aviso de nova versao; a versao nova
+    // sai deste fork (ver ZOPONE.md).
+    if true {
+        return;
+    }
     if is_custom_client() {
         return;
     }
@@ -1002,6 +1007,41 @@ pub async fn do_check_software_update() -> hbb_common::ResultType<()> {
 #[inline]
 pub fn get_app_name() -> String {
     hbb_common::config::APP_NAME.read().unwrap().clone()
+}
+
+/// Zopone: nome que a pessoa ve (janela, bandeja, textos). O nome interno (`APP_NAME`) continua "RustDesk":
+/// dele saem as pastas de configuracao, os .toml, o servico, a pasta de instalacao e o esquema `rustdesk://`,
+/// que o app de PC do SmartCIC e o instalador Acesso Remoto Zopone usam.
+pub const ZOPONE_DISPLAY_NAME: &str = "Acesso Remoto Zopone";
+
+#[inline]
+pub fn get_display_name() -> String {
+    ZOPONE_DISPLAY_NAME.to_owned()
+}
+
+/// Zopone: opcoes fixas do cliente, no lugar do custom.txt assinado do RustDesk Pro.
+/// Nao fixa approve-mode, verification-method nem senha: o app de PC e o instalador gravam esses nos .toml.
+pub fn load_zopone_settings() {
+    use hbb_common::config::keys;
+    let mut builtin = config::BUILTIN_SETTINGS.write().unwrap();
+    for k in [
+        keys::OPTION_HIDE_SERVER_SETTINGS,
+        keys::OPTION_HIDE_PROXY_SETTINGS,
+        keys::OPTION_HIDE_WEBSOCKET_SETTINGS,
+        keys::OPTION_HIDE_POWERED_BY_ME,
+    ] {
+        builtin.insert(k.to_owned(), "Y".to_owned());
+    }
+    drop(builtin);
+    // Sem login em conta do RustDesk: na FourCore, entrar numa conta publica limpou o servidor do cliente.
+    config::HARD_SETTINGS
+        .write()
+        .unwrap()
+        .insert("disable-account".to_owned(), "Y".to_owned());
+    config::OVERWRITE_LOCAL_SETTINGS
+        .write()
+        .unwrap()
+        .insert(keys::OPTION_ENABLE_CHECK_UPDATE.to_owned(), "N".to_owned());
 }
 
 #[inline]
@@ -2081,6 +2121,7 @@ pub fn rustdesk_interval(i: Interval) -> ThrottledInterval {
 }
 
 pub fn load_custom_client() {
+    load_zopone_settings();
     #[cfg(debug_assertions)]
     if let Ok(data) = std::fs::read_to_string("./custom.txt") {
         read_custom_client(data.trim());
