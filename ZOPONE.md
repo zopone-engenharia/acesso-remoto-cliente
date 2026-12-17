@@ -24,6 +24,12 @@ de PC (aceite / acesso da TI sem aceite) e o instalador.
   e o `uuid` mandado ao servidor sai do `MachineGuid` (`hbb_common::get_uuid`). Dois usuários do mesmo PC geram o mesmo ID
   (na DESK-PAT-7188, o portátil do `victor.duma` pegou o 206524240, o mesmo do portátil do `sapmanager`). O par de chaves é
   por perfil (`%APPDATA%\RustDesk\config`), então quem registrar por último no servidor fica com o ID.
+- **Chave trocada derruba a criptografia da primeira conexão.** O servidor guarda a chave pública do último perfil que
+  registrou o ID. Um perfil cuja chave já está marcada como confirmada não registra de novo ao abrir. A primeira conexão
+  da TI então sai sem criptografia ponta a ponta ("pk mismatch, fall back to non-secure" no log da TI). Nessa conexão o
+  cliente percebe e registra a chave de novo ("Force to update pk" e "register_pk ... key not confirmed"), e a próxima
+  já sai cifrada. Medido em 17/12 na DESK-PAT-7188: 1ª conexão `pk mismatch`, 2ª `secure_connection ok`. Só acontece
+  quando mais de um perfil usa o RustDesk no mesmo PC.
 - **Um RustDesk aberto por máquina.** O pipe de IPC é `\\.\pipe\RustDesk\query` (`Config::ipc_path`), sem o usuário nem a
   sessão no nome. Com dois abertos em usuários diferentes, o segundo tenta falar com o primeiro, é recusado
   ("Rejected unauthorized connection on ipc channel") e um deles cai. Visto em 17/12: o portátil do `victor.duma` (sessão
@@ -52,6 +58,14 @@ Numa máquina sem o RustDesk instalado, com usuário **sem admin**:
 3. conectar a partir da TI: o pedido de aceite aparece e funciona; com a senha gravada pelo app de PC, entra sem aceite;
 4. sem aviso de nova versão e sem acesso a `api.rustdesk.com`;
 5. antivírus: o Defender **ligado** não barra (abrir e conectar); o Bitdefender não barra (ou barra e a exceção resolve).
+
+Resultado de `v1.4.9-zopone.1` (17/12/2026, DESK-PAT-7188, perfil sem admin, Defender ligado, Bitdefender parado na máquina):
+- itens 2 e 4: ok; registrou em `rd.zopone.com.br` sem config externa e sem tela de servidor;
+- item 3, com senha: ok, a TI entrou com a senha gravada no perfil; sem senha: a conexão chega, mas o aceite precisa de
+  sessão com tela (a prova por SSH roda na sessão 0, sem área de trabalho);
+- item 5: o Defender não acusou nada (varredura e tempo real, 0 ameaças); o Bitdefender não removeu o exe parado em disco
+  no PC da TI, mas a execução não foi testada lá, porque o PC já tem o RustDesk instalado (um por máquina);
+- item 1 e o clique em Aceitar ficam com a prova na tela.
 
 ## Assinatura e antivírus
 
