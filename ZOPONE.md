@@ -18,6 +18,21 @@ Fica igual de propósito: `APP_NAME = "RustDesk"`, por isso `%APPDATA%\RustDesk\
 dependem desses caminhos. `approve-mode`, `verification-method` e a senha também não são fixados: quem os grava são o app
 de PC (aceite / acesso da TI sem aceite) e o instalador.
 
+## Limites do RustDesk que valem para este cliente (medidos em 17/12/2026)
+
+- **ID é da máquina, não do usuário.** O ID automático sai do endereço MAC (`get_auto_id`, `libs/hbb_common/src/config.rs`)
+  e o `uuid` mandado ao servidor sai do `MachineGuid` (`hbb_common::get_uuid`). Dois usuários do mesmo PC geram o mesmo ID
+  (na DESK-PAT-7188, o portátil do `victor.duma` pegou o 206524240, o mesmo do portátil do `sapmanager`). O par de chaves é
+  por perfil (`%APPDATA%\RustDesk\config`), então quem registrar por último no servidor fica com o ID.
+- **Um RustDesk aberto por máquina.** O pipe de IPC é `\\.\pipe\RustDesk\query` (`Config::ipc_path`), sem o usuário nem a
+  sessão no nome. Com dois abertos em usuários diferentes, o segundo tenta falar com o primeiro, é recusado
+  ("Rejected unauthorized connection on ipc channel") e um deles cai. Visto em 17/12: o portátil do `victor.duma` (sessão
+  0, SSH) fechou 6 s depois de o do `sapmanager` abrir. Vale igual para o RustDesk oficial e para o instalado (mesmo
+  `APP_NAME`).
+- Consequência para quem usa o cliente: senha por máquina guardada pelo ID (SmartCIC SCIC-422) fica presa ao perfil de
+  quem gravou por último. Em PC compartilhado, a senha guardada pode não ser a do perfil que está com o RustDesk aberto
+  agora: a TI cai no aceite.
+
 ## Build
 
 1. Secrets do repositório (Settings > Secrets and variables > Actions): `ZOPONE_RD_HOST` e `ZOPONE_RD_KEY` (chave pública
