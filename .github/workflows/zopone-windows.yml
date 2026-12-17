@@ -132,12 +132,20 @@ jobs:
         with:
           version: ${{ env.LLVM_VERSION }}
 
+      # A imagem windows-2022 de dez/2026 não traz o unzip no Git Bash, e o setup.sh da flutter-action precisa dele
+      # (sem ele a action termina "success" sem instalar nada).
+      - name: Install unzip
+        run: choco install unzip --no-progress -y
+
       - name: Install flutter
         uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225 # v2.12.0
         with:
           channel: "stable"
           flutter-version: ${{ env.FLUTTER_VERSION }}
           architecture: x64
+
+      - name: Check flutter
+        run: flutter --version
 
       # https://github.com/flutter/flutter/issues/155685 (o mesmo motor que o oficial usa no x64)
       - name: Replace engine with rustdesk custom flutter engine
