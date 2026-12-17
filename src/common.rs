@@ -1029,15 +1029,19 @@ pub fn load_zopone_settings() {
         keys::OPTION_HIDE_PROXY_SETTINGS,
         keys::OPTION_HIDE_WEBSOCKET_SETTINGS,
         keys::OPTION_HIDE_POWERED_BY_ME,
+        // A aba Impressora so serve com o cliente instalado (e oferece instalar o driver).
+        keys::OPTION_HIDE_REMOTE_PRINTER_SETTINGS,
     ] {
         builtin.insert(k.to_owned(), "Y".to_owned());
     }
     drop(builtin);
     // Sem login em conta do RustDesk: na FourCore, entrar numa conta publica limpou o servidor do cliente.
-    config::HARD_SETTINGS
-        .write()
-        .unwrap()
-        .insert("disable-account".to_owned(), "Y".to_owned());
+    let mut hard = config::HARD_SETTINGS.write().unwrap();
+    hard.insert("disable-account".to_owned(), "Y".to_owned());
+    // O portatil nunca se instala pela UI (cartao "Devido ao UAC... Instalar", "Click to upgrade" e o setup por clique):
+    // a instalacao como servico e do instalador da TI.
+    hard.insert("disable-installation".to_owned(), "Y".to_owned());
+    drop(hard);
     config::OVERWRITE_LOCAL_SETTINGS
         .write()
         .unwrap()
@@ -2071,6 +2075,11 @@ pub fn create_symmetric_key_msg(their_pk_b: [u8; 32]) -> (Bytes, Bytes, secretbo
 
 #[inline]
 pub fn using_public_server() -> bool {
+    // Zopone: o servidor embutido no build e o da Zopone, nao o publico do RustDesk (tira o "configure seu proprio
+    // servidor" do rodape e os limites de conexao do servidor publico).
+    if !hbb_common::config::ZOPONE_RD_HOST.is_empty() {
+        return false;
+    }
     crate::get_custom_rendezvous_server(get_option("custom-rendezvous-server")).is_empty()
 }
 

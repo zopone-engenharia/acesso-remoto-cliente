@@ -5,7 +5,7 @@
 | Arquivo | Mudança |
 |---|---|
 | `libs/hbb_common/src/config.rs` | `RENDEZVOUS_SERVERS` e `RS_PUB_KEY` vêm de `option_env!("ZOPONE_RD_HOST")` e `option_env!("ZOPONE_RD_KEY")`. Sem elas, o cliente fica sem servidor (nunca cai no público) |
-| `src/common.rs` | `ZOPONE_DISPLAY_NAME`/`get_display_name()`; `load_zopone_settings()` (esconde servidor, proxy, websocket e "powered by"; `disable-account`; `enable-check-update=N`); `check_software_update()` não faz nada |
+| `src/common.rs` | `ZOPONE_DISPLAY_NAME`/`get_display_name()`; `load_zopone_settings()` (esconde servidor, proxy, websocket, "powered by" e a aba Impressora; `disable-account`; `disable-installation`; `enable-check-update=N`); `check_software_update()` não faz nada; `using_public_server()` é falso com o servidor embutido |
 | `src/lang.rs`, `src/tray.rs`, `src/flutter_ffi.rs` (`main_get_app_name_sync`), `src/flutter.rs` (`get_rustdesk_app_name`) | textos, bandeja, título da janela e a busca da janela aberta usam o nome visível |
 | `flutter/lib/common.dart`, `flutter/lib/desktop/pages/server_page.dart` | verde da Zopone (`#008143`, `#00882D`, `#2DB459`) no lugar do azul |
 | `flutter/lib/desktop/pages/desktop_setting_page.dart` | "Sobre": link do fonte deste repositório e aviso de modificação, no lugar dos links do site do RustDesk |
@@ -17,6 +17,23 @@ Fica igual de propósito: `APP_NAME = "RustDesk"`, por isso `%APPDATA%\RustDesk\
 `%LOCALAPPDATA%\rustdesk` (portátil), serviço, pasta de instalação e `rustdesk://`. O app de PC do SmartCIC e o instalador
 dependem desses caminhos. `approve-mode`, `verification-method` e a senha também não são fixados: quem os grava são o app
 de PC (aceite / acesso da TI sem aceite) e o instalador.
+
+## Cartões e avisos da tela inicial (revisados em 17/12/2026, `v1.4.9-zopone.2`)
+
+O portátil não pode se instalar por cima do instalador da TI, e a tela não deve mandar a pessoa a lugar nenhum.
+
+| Cartão / aviso (Windows) | Decisão | Como |
+|---|---|---|
+| "Devido ao UAC… clique no botão abaixo para instalar" + **Instalar** | sai | `disable-installation` (HARD); também desliga o setup por clique (exe com nome terminado em `install.exe`) |
+| "Your installation is lower version" + "Click to upgrade" | sai | o mesmo `disable-installation` |
+| Nova versão (Download/Update) | já saía | `enable-check-update=N` e `check_software_update()` vazio |
+| Rodapé "Pronto, para uma conexão mais rápida, configure seu próprio servidor" | sai (fica só o status) | `using_public_server()` falso com `ZOPONE_RD_HOST`; de quebra, a TI pode usar qualidade e FPS personalizados acima do teto do servidor público |
+| Aba Configurações > Impressora ("requer o cliente instalado", "Instalar impressora") | sai | `hide-remote-printer-settings` (BUILTIN) |
+| Erro do sistema (`systemError`) | fica | é erro real do serviço local, a TI precisa ver |
+| "Iniciar serviço" no rodapé, quando parado | fica | é a pessoa ligando o próprio portátil, não instala nada |
+| Permissões, driver, SELinux, Wayland | não aparecem no Windows | são cartões de macOS/Linux |
+
+A linha de comando (`--silent-install`, `--install-service`) continua: exige admin e é o caminho de um instalador futuro.
 
 ## Limites do RustDesk que valem para este cliente (medidos em 17/12/2026)
 
