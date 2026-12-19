@@ -54,6 +54,15 @@ segura (login, bloqueio, UAC), com servidor e chave embutidos.
 | `--connect <id>` com `ZOPONE_RD_SENHA` | a senha entra sem aparecer na linha de comando (só sem `--password`; a variável sai do ambiente do processo). O SmartCIC ainda não usa |
 | Pasta do portátil | o instalador não usa o exe empacotado: o empacotador desempacota em `%LOCALAPPDATA%\rustdesk` de quem roda, a mesma pasta do portátil do SmartCIC, e com o portátil aberto rodaria o exe antigo |
 
+Resultado de `v1.4.9-zopone.3` (19/12/2026, DESK-PAT-7188, instalador Acesso Remoto Zopone 3.0.0): instalação limpa e por cima
+do 2.0.0 e do 1.4.9 (troca o oficial pelo verde, mesmo ID, `approve-mode` de volta a "clique OU senha"); serviço LocalSystem
+automático com o `--server` como SYSTEM na sessão do console; TI com senha entra (vídeo), sem senha cai no aceite (`--cm` na
+sessão da pessoa); depois de reiniciar, sem ninguém logado, a TI entra na tela de login (desktop seguro); desinstalar não deixa
+nada do RustDesk instalado. O exe novo é barrado pelo Bitdefender no PC da TI até a exceção por hash.
+
+O `install_me` importa a config do perfil de quem instala para o serviço (`--import-config`): ID e par de chaves do portátil
+dessa conta passam para o instalado.
+
 O `install_me` do RustDesk lê `stop-service` do perfil de quem instala: com `stop-service = 'Y'` (sobra de um "parar
 serviço" ou de um `--uninstall-service`) ele não cria o serviço. O instalador 3.0 tira essa linha antes e confere o
 serviço depois.
