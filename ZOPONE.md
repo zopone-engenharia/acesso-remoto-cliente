@@ -11,6 +11,8 @@
 | `flutter/lib/desktop/pages/desktop_setting_page.dart` | "Sobre": link do fonte deste repositório e aviso de modificação, no lugar dos links do site do RustDesk |
 | `flutter/windows/runner/Runner.rc`, `Cargo.toml`, `libs/portable/Cargo.toml` | versão do exe: produto e descrição "Acesso Remoto Zopone", empresa Zopone |
 | `res/icon.ico`, `res/tray-icon.ico`, `flutter/windows/runner/resources/app_icon.ico`, `flutter/assets/icon.svg` | ícone da Zopone (o `zopone.ico` e o `zopone-favicon.svg` do instalador Acesso Remoto Zopone) |
+| `src/core_main.rs` | `--silent-install` funciona mesmo com `disable-installation` (a tela continua sem instalar; a linha de comando, que exige admin, é o caminho do instalador Acesso Remoto Zopone 3.0). `--connect` sem `--password` lê a senha de `ZOPONE_RD_SENHA` (`v1.4.9-zopone.3`) |
+| `src/updater.rs` | `check_update()` não faz nada: o cliente instalado nunca baixa o RustDesk oficial por cima de si (`v1.4.9-zopone.3`) |
 | `.github/` | só o workflow `zopone-windows.yml` e o `third-party-RustDeskTempTopMostWindow.yml` que ele usa |
 
 Fica igual de propósito: `APP_NAME = "RustDesk"`, por isso `%APPDATA%\RustDesk\config\RustDesk*.toml`,
@@ -33,7 +35,28 @@ O portátil não pode se instalar por cima do instalador da TI, e a tela não de
 | "Iniciar serviço" no rodapé, quando parado | fica | é a pessoa ligando o próprio portátil, não instala nada |
 | Permissões, driver, SELinux, Wayland | não aparecem no Windows | são cartões de macOS/Linux |
 
-A linha de comando (`--silent-install`, `--install-service`) continua: exige admin e é o caminho de um instalador futuro.
+A linha de comando continua: `--silent-install` (exige admin) é o caminho do instalador Acesso Remoto Zopone 3.0. Até a
+`v1.4.9-zopone.2`, o `disable-installation` também barrava o `--silent-install` (saía sem fazer nada); da `zopone.3` em diante
+só a tela fica sem instalar.
+
+## Variante instalável (`v1.4.9-zopone.3`, SCIC-431)
+
+O mesmo build serve aos dois usos: o portátil (o exe empacotado, que o app de PC do SmartCIC leva) e a instalação como
+serviço (o zip `-instalavel.zip` com os mesmos arquivos, sem o empacotador). O instalador Acesso Remoto Zopone 3.0
+(GitLab `zopone/acesso-remoto`) descompacta o zip numa pasta temporária e roda `rustdesk.exe --silent-install printer=0`
+de lá. Instalado, o RustDesk roda como o serviço `RustDesk` (LocalSystem), atende sem ninguém logado e captura a tela
+segura (login, bloqueio, UAC), com servidor e chave embutidos.
+
+| Ponto | Comportamento |
+|---|---|
+| Atualização automática do RustDesk instalado | desligada (`updater.rs`): sem ela, a opção "atualizar sozinho" baixaria o RustDesk oficial |
+| Cartão "Instalar" / "Click to upgrade" | fora (o `disable-installation` continua para a tela) |
+| `--connect <id>` com `ZOPONE_RD_SENHA` | a senha entra sem aparecer na linha de comando (só sem `--password`; a variável sai do ambiente do processo). O SmartCIC ainda não usa |
+| Pasta do portátil | o instalador não usa o exe empacotado: o empacotador desempacota em `%LOCALAPPDATA%\rustdesk` de quem roda, a mesma pasta do portátil do SmartCIC, e com o portátil aberto rodaria o exe antigo |
+
+O `install_me` do RustDesk lê `stop-service` do perfil de quem instala: com `stop-service = 'Y'` (sobra de um "parar
+serviço" ou de um `--uninstall-service`) ele não cria o serviço. O instalador 3.0 tira essa linha antes e confere o
+serviço depois.
 
 ## Limites do RustDesk que valem para este cliente (medidos em 17/12/2026)
 
@@ -117,5 +140,5 @@ thumbprint*) e não precisa ser refeita a cada versão.
 3. Atualizar as versões no topo do `zopone-windows.yml` pelo `flutter-build.yml` e `bridge.yml` da tag nova (Rust, LLVM,
    Flutter, vcpkg, bridge) e o `VERSION`.
 4. Build, prova (acima) e exceção no antivírus pelos hashes novos.
-5. Trocar o exe e o sha256 nos consumidores: app de PC do SmartCIC (`src-tauri/rustdesk/`) e, quando migrar, o instalador
-   Acesso Remoto Zopone.
+5. Trocar o exe e o sha256 nos consumidores: app de PC do SmartCIC (`scripts/rustdesk-portatil.mjs`) e o instalador
+   Acesso Remoto Zopone (`compilar.ps1`: zip `-instalavel.zip` e o sha256 dele).

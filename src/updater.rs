@@ -118,6 +118,12 @@ fn start_auto_update_check_(rx_msg: Receiver<UpdateMsg>) {
 }
 
 fn check_update(manually: bool) -> ResultType<()> {
+    // Zopone: o cliente instalado nunca se atualiza pelo RustDesk (baixaria o rustdesk-<versao>.exe oficial, azul e sem o
+    // servidor embutido, por cima deste). A versao nova sai deste fork e do instalador Acesso Remoto Zopone (ZOPONE.md).
+    if true {
+        let _ = manually;
+        return Ok(());
+    }
     #[cfg(target_os = "windows")]
     let update_msi = crate::platform::is_msi_installed()? && !crate::is_custom_client();
     if !(manually || config::Config::get_bool_option(config::keys::OPTION_ALLOW_AUTO_UPDATE)) {

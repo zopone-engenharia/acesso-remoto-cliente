@@ -264,6 +264,18 @@ jobs:
           if grep -a -q -F "rs-ny.rustdesk.com" ./rustdesk/librustdesk.dll; then echo "servidor publico do RustDesk embutido"; exit 1; fi
           echo "ok"
 
+      # A variante instalavel (v1.4.9-zopone.3): os mesmos arquivos do portatil, sem o empacotador. O instalador Acesso Remoto
+      # Zopone 3.0 descompacta numa pasta temporaria e roda `rustdesk.exe --silent-install` de la: nao passa pela
+      # %LOCALAPPDATA%\rustdesk de quem instala, que e a pasta do portatil do SmartCIC.
+      - name: Pacote da instalacao (zip)
+        shell: pwsh
+        run: |
+          $nome = "acesso-remoto-zopone-$env:VERSION-x64-$env:GITHUB_RUN_NUMBER-instalavel.zip"
+          if (-not (Test-Path ./rustdesk/rustdesk.exe)) { throw "rustdesk.exe ausente" }
+          Compress-Archive -Path ./rustdesk/* -DestinationPath "./saida/$nome" -CompressionLevel Optimal
+          $h = (Get-FileHash "./saida/$nome" -Algorithm SHA256).Hash.ToLower()
+          "$h  $nome" | Tee-Object -FilePath "./saida/$nome.sha256"
+
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: acesso-remoto-zopone-windows-x64

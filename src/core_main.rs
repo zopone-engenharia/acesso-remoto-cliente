@@ -259,9 +259,9 @@ pub fn core_main() -> Option<Vec<String>> {
                 }
                 return None;
             } else if args[0] == "--silent-install" {
-                if config::is_disable_installation() {
-                    return None;
-                }
+                // Zopone (v1.4.9-zopone.3): `disable-installation` tira a instalacao da tela (cartao "Instalar", "Click to
+                // upgrade", setup por clique), mas a linha de comando continua: e por ela que o instalador Acesso Remoto
+                // Zopone 3.0 instala o servico. Exige administrador (o install_me roda elevado).
                 let (printer_override, debug) = parse_silent_install_args(&args);
                 let options = platform::get_silent_install_options(printer_override);
                 let res = platform::install_me(options, "".to_owned(), true, debug);
@@ -808,6 +808,7 @@ fn core_main_invoke_new_connection(mut args: std::env::Args) -> Option<Vec<Strin
     let mut authority = None;
     let mut id = None;
     let mut param_array = vec![];
+    let mut tem_senha = false;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--connect" | "--play" | "--file-transfer" | "--view-camera" | "--port-forward"
@@ -817,6 +818,7 @@ fn core_main_invoke_new_connection(mut args: std::env::Args) -> Option<Vec<Strin
             }
             "--password" => {
                 if let Some(password) = args.next() {
+                    tem_senha = true;
                     param_array.push(format!("password={password}"));
                 }
             }
@@ -830,6 +832,15 @@ fn core_main_invoke_new_connection(mut args: std::env::Args) -> Option<Vec<Strin
                 }
             }
             _ => {}
+        }
+    }
+    // Zopone: a senha da conexao tambem pode vir da variavel de ambiente ZOPONE_RD_SENHA (fora da linha de comando, que
+    // outros processos leem). Vale so sem --password; a variavel sai do ambiente deste processo logo depois de lida.
+    let mut args_flutter = Vec::new();
+    if !tem_senha {
+        if let Some(senha) = senha_do_ambiente() {
+            param_array.push(format!("password={}", codificar_na_url(&senha)));
+            args_flutter = vec!["--password".to_owned(), senha];
         }
     }
     let mut uni_links = Default::default();
@@ -870,7 +881,9 @@ fn core_main_invoke_new_connection(mut args: std::env::Args) -> Option<Vec<Strin
             uni_links.as_str(),
             false,
         );
-        return if res { None } else { Some(Vec::new()) };
+        // sem a janela aberta, o Flutter sobe com a linha de comando mais estes argumentos (main.cpp): a senha chega a ele
+        // sem passar pela linha de comando
+        return if res { None } else { Some(args_flutter) };
     }
     #[cfg(target_os = "macos")]
     {
@@ -880,6 +893,29 @@ fn core_main_invoke_new_connection(mut args: std::env::Args) -> Option<Vec<Strin
             None
         };
     }
+}
+
+/// Zopone: a senha de ZOPONE_RD_SENHA (vazia = nenhuma), tirada do ambiente deste processo (os filhos nao herdam).
+#[cfg(feature = "flutter")]
+fn senha_do_ambiente() -> Option<String> {
+    const VAR: &str = "ZOPONE_RD_SENHA";
+    let senha = std::env::var(VAR).ok().filter(|s| !s.is_empty());
+    std::env::remove_var(VAR);
+    senha
+}
+
+/// Zopone: percent-encoding do valor de um parametro de URL (so letras, digitos e `-_.~` passam como estao).
+#[cfg(feature = "flutter")]
+fn codificar_na_url(v: &str) -> String {
+    v.bytes()
+        .map(|b| {
+            if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) {
+                (b as char).to_string()
+            } else {
+                format!("%{b:02X}")
+            }
+        })
+        .collect()
 }
 
 #[cfg(all(target_os = "linux", feature = "flutter"))]
