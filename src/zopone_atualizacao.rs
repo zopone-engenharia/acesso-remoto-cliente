@@ -106,6 +106,23 @@ pub fn le_manifesto(json: &str) -> ResultType<Manifesto> {
     Ok(m)
 }
 
+/// O manifesto com `?base=<servidor>`: o servidor do SmartCIC fica atrás de um proxy em subcaminho (/smartcic) e devolve a
+/// URL do setup no endereço que o cliente manda (como o latest.json do app de PC).
+pub fn com_base(manifesto: &str) -> String {
+    let base = manifesto
+        .rsplit_once("/atualizacoes/")
+        .map(|(b, _)| b)
+        .unwrap_or(manifesto);
+    let codificada: String = base
+        .bytes()
+        .map(|c| match c {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => (c as char).to_string(),
+            _ => format!("%{:02X}", c),
+        })
+        .collect();
+    format!("{}?base={}", manifesto, codificada)
+}
+
 /// O setup tem que vir do mesmo servidor do manifesto.
 pub fn mesmo_servidor(manifesto: &str, setup: &str) -> bool {
     let host = |u: &str| {
@@ -171,7 +188,7 @@ pub fn baixar_se_houver() -> ResultType<Option<(String, PathBuf)>> {
     let url = url_do_canal();
     let cliente = crate::hbbs_http::create_http_client_with_url(url);
     let r = cliente
-        .get(url)
+        .get(com_base(url))
         .header("cache-control", "no-cache")
         .timeout(Duration::from_secs(30))
         .send()?;
@@ -293,6 +310,14 @@ mod testes {
         assert!(le_manifesto(&ok.replace("3.0.1", "3.0")).is_err());
         assert!(le_manifesto(&ok.replace("\"tamanho\":5", "\"tamanho\":0")).is_err());
         assert!(le_manifesto("{}").is_err());
+    }
+
+    #[test]
+    fn manifesto_com_base() {
+        assert_eq!(
+            com_base(MANIFESTO_ACEITE),
+            "https://api-aceite.zopone.com.br/smartcic/atualizacoes/acesso-remoto.json?base=https%3A%2F%2Fapi-aceite.zopone.com.br%2Fsmartcic"
+        );
     }
 
     #[test]
