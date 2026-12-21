@@ -99,6 +99,12 @@ O RustDesk instalado (serviço, `--server` como SYSTEM) confere o servidor da Zo
 A opção `allow-auto-update` do RustDesk não conta. O portátil (não instalado) nunca confere. Publicar: `publicar-atualizacao.ps1`
 do instalador (GitLab `zopone/acesso-remoto`).
 
+Resultado (21/12/2026, DESK-PAT-7188, SCIC-434): instalador 3.0.0 com o atualizador (build de teste sem a tela nova, run
+50813569711, `rustdesk.exe` a9098509…) e `/CANAL=aceite`; publicada a 3.0.1 (`v1.4.9-zopone.5`) no manifesto do aceite; 2 min
+depois de o serviço subir a máquina baixou, conferiu e rodou o setup sozinha (`/ATUALIZACAO=1`, como SYSTEM, sem reinício):
+`DisplayVersion` 3.0.1, `rustdesk.exe` d0e1fd68… (o da release), mesmo ID (1086426870), a mesma senha no perfil do serviço,
+o mesmo `zhelpId`, serviço `Running` com `--service`, `--server` e `--tray` de volta.
+
 ## Limites do RustDesk que valem para este cliente (medidos em 17/12/2026)
 
 - **ID é da máquina, não do usuário.** O ID automático sai do endereço MAC (`get_auto_id`, `libs/hbb_common/src/config.rs`)
