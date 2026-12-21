@@ -22,7 +22,8 @@ lazy_static::lazy_static! {
 
 static CONTROLLING_SESSION_COUNT: AtomicUsize = AtomicUsize::new(0);
 
-const DUR_ONE_DAY: Duration = Duration::from_secs(60 * 60 * 24);
+// Zopone (SCIC-434): 6 h, no lugar de 1 dia.
+const DUR_ONE_DAY: Duration = Duration::from_secs(60 * 60 * 6);
 
 pub fn update_controlling_session_count(count: usize) {
     CONTROLLING_SESSION_COUNT.store(count, Ordering::SeqCst);
@@ -82,7 +83,11 @@ fn start_auto_update_check() -> Sender<UpdateMsg> {
 }
 
 fn start_auto_update_check_(rx_msg: Receiver<UpdateMsg>) {
-    std::thread::sleep(Duration::from_secs(30));
+    // Zopone (SCIC-434): 1 a 5 min depois de o servico subir (as maquinas ligadas juntas de manha nao batem juntas no
+    // servidor) e depois a cada 6 h.
+    std::thread::sleep(Duration::from_secs(
+        60 + hbb_common::rand::random::<u64>() % 240,
+    ));
     if let Err(e) = check_update(false) {
         log::error!("Error checking for updates: {}", e);
     }
@@ -119,9 +124,19 @@ fn start_auto_update_check_(rx_msg: Receiver<UpdateMsg>) {
 
 fn check_update(manually: bool) -> ResultType<()> {
     // Zopone: o cliente instalado nunca se atualiza pelo RustDesk (baixaria o rustdesk-<versao>.exe oficial, azul e sem o
-    // servidor embutido, por cima deste). A versao nova sai deste fork e do instalador Acesso Remoto Zopone (ZOPONE.md).
+    // servidor embutido, por cima deste). SCIC-434: atualiza pelo instalador Acesso Remoto Zopone publicado no servidor da
+    // Zopone (zopone_atualizacao.rs), ignorando a opcao allow-auto-update do RustDesk.
     if true {
         let _ = manually;
+        #[cfg(target_os = "windows")]
+        if let Some((versao, setup)) = crate::zopone_atualizacao::baixar_se_houver()? {
+            // conferido antes do download; confere de novo (a TI pode ter conectado enquanto baixava)
+            if has_no_active_conns() {
+                rodar_setup_zopone(&versao, &setup);
+            } else {
+                log::info!("[zopone] conexao ativa: setup {} fica para a proxima conferencia", versao);
+            }
+        }
         return Ok(());
     }
     #[cfg(target_os = "windows")]
@@ -207,6 +222,22 @@ fn check_update(manually: bool) -> ResultType<()> {
         }
     }
     Ok(())
+}
+
+// Zopone (SCIC-434): roda o setup do Acesso Remoto Zopone como SYSTEM na sessao atual, como o RustDesk roda o --update.
+// O setup para o servico e fecha este processo; ele segue sozinho (nao e filho num job) e sobe o servico de novo.
+#[cfg(target_os = "windows")]
+fn rodar_setup_zopone(versao: &str, setup: &PathBuf) {
+    let cmd = crate::zopone_atualizacao::comando_do_setup(setup);
+    let Some(session_id) = crate::platform::get_current_process_session_id() else {
+        log::error!("[zopone] sem a sessao do processo: setup {} nao rodou", versao);
+        return;
+    };
+    match crate::platform::launch_privileged_process(session_id, &cmd) {
+        Ok(h) if !h.is_null() => log::info!("[zopone] setup {} iniciado: {}", versao, cmd),
+        Ok(_) => log::error!("[zopone] setup {} nao iniciou", versao),
+        Err(e) => log::error!("[zopone] setup {} nao iniciou: {}", versao, e),
+    }
 }
 
 #[cfg(target_os = "windows")]

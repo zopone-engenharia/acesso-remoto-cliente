@@ -58,6 +58,9 @@ mod whiteboard;
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 mod updater;
+// Zopone (SCIC-434): atualizacao automatica pelo servidor da Zopone (instalado no Windows)
+#[cfg(target_os = "windows")]
+pub mod zopone_atualizacao;
 
 mod ui_cm_interface;
 mod ui_interface;
