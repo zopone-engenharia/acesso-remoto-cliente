@@ -8,11 +8,12 @@
 | `src/common.rs` | `ZOPONE_DISPLAY_NAME`/`get_display_name()`; `load_zopone_settings()` (esconde servidor, proxy, websocket, "powered by" e a aba Impressora; `disable-account`; `disable-installation`; `enable-check-update=N`); `check_software_update()` não faz nada; `using_public_server()` é falso com o servidor embutido |
 | `src/lang.rs`, `src/tray.rs`, `src/flutter_ffi.rs` (`main_get_app_name_sync`), `src/flutter.rs` (`get_rustdesk_app_name`) | textos, bandeja, título da janela e a busca da janela aberta usam o nome visível |
 | `flutter/lib/common.dart`, `flutter/lib/desktop/pages/server_page.dart` | verde da Zopone (`#008143`, `#00882D`, `#2DB459`) no lugar do azul |
-| `flutter/lib/desktop/pages/desktop_setting_page.dart` | "Sobre": link do fonte deste repositório e aviso de modificação, no lugar dos links do site do RustDesk |
+| `flutter/lib/desktop/pages/desktop_setting_page.dart` | "Sobre" (`v1.4.9-zopone.5`, SCIC-434): "Acesso Remoto Zopone", versão do instalador (a do RustDesk-base menor ao lado), ID e data da build; embaixo, em texto pequeno e cinza, o que a AGPL-3.0 pede (copyright original, aviso de modificação, licença sem garantia, links "Código-fonte (AGPL-3.0)" e "Licença"). Sem o slogan e sem o bloco verde |
+| `src/flutter_ffi.rs` | `main_get_common("zopone-versao-instalador")`: a versão do instalador Acesso Remoto Zopone (DisplayVersion do Inno) para a tela Sobre |
 | `flutter/windows/runner/Runner.rc`, `Cargo.toml`, `libs/portable/Cargo.toml` | versão do exe: produto e descrição "Acesso Remoto Zopone", empresa Zopone |
 | `res/icon.ico`, `res/tray-icon.ico`, `flutter/windows/runner/resources/app_icon.ico`, `flutter/assets/icon.svg` | ícone da Zopone (o `zopone.ico` e o `zopone-favicon.svg` do instalador Acesso Remoto Zopone) |
 | `src/core_main.rs` | `--silent-install` funciona mesmo com `disable-installation` (a tela continua sem instalar; a linha de comando, que exige admin, é o caminho do instalador Acesso Remoto Zopone 3.0). `--connect` sem `--password` lê a senha de `ZOPONE_RD_SENHA` (`v1.4.9-zopone.3`). `--zopone-set-senha <senha>`: grava a senha permanente do RustDesk instalado **sem admin** pela IPC do serviço (o app de PC do SmartCIC invoca; só o próprio exe instalado passa a IPC), ajusta `approve-mode`/`verification-method` e sai com 0=feito/1=falhou (`v1.4.9-zopone.4`, SCIC-433) |
-| `src/updater.rs` | `check_update()` não faz nada: o cliente instalado nunca baixa o RustDesk oficial por cima de si (`v1.4.9-zopone.3`) |
+| `src/updater.rs`, `src/zopone_atualizacao.rs` | o cliente instalado nunca baixa o RustDesk oficial por cima de si (`v1.4.9-zopone.3`); desde a `v1.4.9-zopone.5` (SCIC-434) se atualiza pelo instalador Acesso Remoto Zopone publicado no servidor da Zopone (ver "Atualização automática") |
 | `.github/` | só o workflow `zopone-windows.yml` e o `third-party-RustDeskTempTopMostWindow.yml` que ele usa |
 
 Fica igual de propósito: `APP_NAME = "RustDesk"`, por isso `%APPDATA%\RustDesk\config\RustDesk*.toml`,
@@ -75,6 +76,28 @@ dessa conta passam para o instalado.
 O `install_me` do RustDesk lê `stop-service` do perfil de quem instala: com `stop-service = 'Y'` (sobra de um "parar
 serviço" ou de um `--uninstall-service`) ele não cria o serviço. O instalador 3.0 tira essa linha antes e confere o
 serviço depois.
+
+## Atualização automática (`v1.4.9-zopone.5`, SCIC-434)
+
+O RustDesk instalado (serviço, `--server` como SYSTEM) confere o servidor da Zopone 1–5 min depois de subir e depois a cada
+6 h (30 min depois de uma falha), sem admin e sem clique:
+
+1. versão instalada = `DisplayVersion` do instalador (`HKLM\...\Uninstall\Acesso Remoto Zopone_is1`); sem ela, não faz nada;
+2. canal = `HKLM\SOFTWARE\Zopone\Acesso Remoto\Canal` (`aceite`; qualquer outro valor ou nada = produção), gravado pelo
+   instalador com `/CANAL=aceite`;
+3. `GET https://api-aceite.zopone.com.br/smartcic/atualizacoes/acesso-remoto.json` (aceite) ou
+   `https://api.prod.zopone.com.br/smartcic/atualizacoes/acesso-remoto.json` (produção): `{versao, url, sha256, tamanho,
+   assinatura}`; 204, erro ou servidor fora = nada acontece;
+4. segue só se `versao` > instalada (nunca volta versão), a `url` é https no mesmo servidor do manifesto e a assinatura
+   ed25519 de `"acesso-remoto-zopone\n<versao>\n<sha256>\n"` confere com a chave pública do `zopone_atualizacao.rs` (a
+   privada fica com a TI, fora do servidor e deste repositório: o servidor sozinho não consegue mandar um setup);
+5. baixa para `%ProgramData%\Zopone\acesso-remoto\atualizacao` (só admin e SYSTEM escrevem), confere tamanho e sha256;
+6. sem conexão ativa, roda como SYSTEM `setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /ATUALIZACAO=1 /LOG=...`: o
+   instalador troca os arquivos e sobe o serviço de novo, sem gerar senha nova nem recadastrar no ZHelp (ID, senha e
+   cadastro ficam).
+
+A opção `allow-auto-update` do RustDesk não conta. O portátil (não instalado) nunca confere. Publicar: `publicar-atualizacao.ps1`
+do instalador (GitLab `zopone/acesso-remoto`).
 
 ## Limites do RustDesk que valem para este cliente (medidos em 17/12/2026)
 

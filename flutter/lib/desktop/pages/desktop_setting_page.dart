@@ -2407,82 +2407,89 @@ class _About extends StatefulWidget {
 }
 
 class _AboutState extends State<_About> {
+  // Zopone (SCIC-434): tela Sobre sóbria. Mostra o produto (Acesso Remoto Zopone, versão do instalador), o RustDesk-base, o
+  // ID e a data da build; embaixo, em texto pequeno, o que a AGPL-3.0 pede de uma obra modificada (§5 e "Appropriate Legal
+  // Notices"): copyright original, aviso de modificação, licença sem garantia e onde obter o código-fonte.
+  static const _fonte = 'https://github.com/zopone-engenharia/acesso-remoto-cliente';
+  static const _licenca =
+      'https://github.com/zopone-engenharia/acesso-remoto-cliente/blob/main/LICENCE';
+
   @override
   Widget build(BuildContext context) {
     return futureBuilder(future: () async {
       final license = await bind.mainGetLicense();
       final version = await bind.mainGetVersion();
       final buildDate = await bind.mainGetBuildDate();
-      final fingerprint = await bind.mainGetFingerprint();
+      final produto =
+          await bind.mainGetCommon(key: 'zopone-versao-instalador');
+      final id = await bind.mainGetMyId();
       return {
         'license': license,
         'version': version,
         'buildDate': buildDate,
-        'fingerprint': fingerprint
+        'produto': produto,
+        'id': id,
       };
     }(), hasData: (data) {
       final license = data['license'].toString();
       final version = data['version'].toString();
       final buildDate = data['buildDate'].toString();
-      final fingerprint = data['fingerprint'].toString();
-      const linkStyle = TextStyle(decoration: TextDecoration.underline);
+      final produto = data['produto'].toString();
+      final id = data['id'].toString();
+      final cinza = Theme.of(context).hintColor;
+      final legal = TextStyle(fontSize: 11, color: cinza, height: 1.4);
+      final link = legal.copyWith(decoration: TextDecoration.underline);
       final scrollController = ScrollController();
+      Widget linha(String rotulo, String valor) => SelectionArea(
+              child: Text.rich(TextSpan(children: [
+            TextSpan(text: '$rotulo  ', style: TextStyle(color: cinza)),
+            TextSpan(text: valor),
+          ]))).marginSymmetric(vertical: 3.0);
+      Widget abre(String texto, String url) => InkWell(
+          onTap: () => launchUrlString(url), child: Text(texto, style: link));
       return SingleChildScrollView(
         controller: scrollController,
-        child: _Card(title: translate('About RustDesk'), children: [
+        child: _Card(title: 'Acesso Remoto Zopone', children: [
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SizedBox(
-                height: 8.0,
+              const SizedBox(height: 4.0),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(
+                    produto.isNotEmpty ? 'Versão $produto' : 'Versão portátil',
+                    style: const TextStyle(
+                        fontSize: 15, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(width: 10),
+                  Text('RustDesk $version',
+                      style: TextStyle(fontSize: 12, color: cinza)),
+                ],
+              ).marginSymmetric(vertical: 4.0),
+              if (id.isNotEmpty) linha('ID', id),
+              linha('Data da build', buildDate),
+              const SizedBox(height: 14),
+              Divider(height: 1, color: cinza.withOpacity(0.3)),
+              const SizedBox(height: 10),
+              SelectionArea(
+                child: Text(
+                  'Baseado no RustDesk. Copyright © ${DateTime.now().year} Purslane Tech Pte. Ltd.\n'
+                  'Versão modificada pela Zopone, sem vínculo com o RustDesk ou a Purslane.\n'
+                  'Programa livre sob a GNU Affero General Public License v3.0 (AGPL-3.0), '
+                  'distribuído sem nenhuma garantia.'
+                  '${license.isNotEmpty ? '\n$license' : ''}',
+                  style: legal,
+                ),
               ),
-              SelectionArea(
-                  child: Text('${translate('Version')}: $version')
-                      .marginSymmetric(vertical: 4.0)),
-              SelectionArea(
-                  child: Text('${translate('Build Date')}: $buildDate')
-                      .marginSymmetric(vertical: 4.0)),
-              if (!isWeb)
-                SelectionArea(
-                    child: Text('${translate('Fingerprint')}: $fingerprint')
-                        .marginSymmetric(vertical: 4.0)),
-              // Zopone: fonte deste cliente (AGPL-3.0) no lugar dos links do site do RustDesk.
-              InkWell(
-                  onTap: () {
-                    launchUrlString('https://github.com/zopone-engenharia/acesso-remoto-cliente');
-                  },
-                  child: Text(
-                    'https://github.com/zopone-engenharia/acesso-remoto-cliente',
-                    style: linkStyle,
-                  ).marginSymmetric(vertical: 4.0)),
-              Container(
-                decoration: const BoxDecoration(color: Color(0xFF008143)),
-                padding:
-                    const EdgeInsets.symmetric(vertical: 24, horizontal: 8),
-                child: SelectionArea(
-                    child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Copyright © ${DateTime.now().toString().substring(0, 4)} Purslane Tech Pte. Ltd.\n'
-                            'Modified by Zopone (AGPL-3.0, source above): no affiliation with RustDesk or Purslane.\n$license',
-                            style: const TextStyle(color: Colors.white),
-                          ),
-                          Text(
-                            translate('Slogan_tip'),
-                            style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white),
-                          )
-                        ],
-                      ),
-                    ),
-                  ],
-                )),
-              ).marginSymmetric(vertical: 4.0)
+              const SizedBox(height: 6),
+              Row(children: [
+                abre('Código-fonte (AGPL-3.0)', _fonte),
+                Text('   ·   ', style: legal),
+                abre('Licença', _licenca),
+              ]),
+              const SizedBox(height: 4),
             ],
           ).marginOnly(left: _kContentHMargin)
         ]),

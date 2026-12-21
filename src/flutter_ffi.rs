@@ -2812,7 +2812,13 @@ pub fn main_get_printer_names() -> SyncReturn<String> {
 }
 
 pub fn main_get_common(key: String) -> String {
-    if key == "is-printer-installed" {
+    // Zopone (SCIC-434): a versao do instalador Acesso Remoto Zopone (a tela Sobre); vazio = nao instalado por ele
+    if key == "zopone-versao-instalador" {
+        #[cfg(target_os = "windows")]
+        return crate::zopone_atualizacao::versao_instalada().unwrap_or_default();
+        #[cfg(not(target_os = "windows"))]
+        return "".to_owned();
+    } else if key == "is-printer-installed" {
         #[cfg(target_os = "windows")]
         {
             return match remote_printer::is_rd_printer_installed(&get_app_name()) {
