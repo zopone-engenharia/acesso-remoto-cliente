@@ -60,6 +60,15 @@ automático com o `--server` como SYSTEM na sessão do console; TI com senha ent
 sessão da pessoa); depois de reiniciar, sem ninguém logado, a TI entra na tela de login (desktop seguro); desinstalar não deixa
 nada do RustDesk instalado. O exe novo é barrado pelo Bitdefender no PC da TI até a exceção por hash.
 
+Resultado de `v1.4.9-zopone.4` (21/12/2026, DESK-PAT-7188, instalador 3.0.0, SCIC-433): a flag `--zopone-set-senha <senha>`
+gravou a senha permanente do serviço instalado pela IPC principal — `exit 0`, o `password` do perfil do serviço
+(`ServiceProfiles\LocalService\...\RustDesk.toml`) trocou de valor e o log do `--server` registrou `ipc.rs:910
+permanent-password updated`; a config ficou em `verification-method=use-permanent-password` com `approve-mode` no padrão
+("clique OU senha") — o mesmo estado que a `zopone.3` provou deixar a TI entrar com senha sem aceite. Esta execução foi
+elevada (passou por `peer_is_elevated`); o caminho do app de PC (não-admin, mesma sessão do `--server`) é garantido pela
+regra de autorização `is_allowed_windows_session_scoped_peer` (igualdade de session-id, sem elevação) — é como a própria
+tela de Ajustes do RustDesk instalado troca a senha sem admin — e é o que a TI valida ponta a ponta no ACEITE.
+
 O `install_me` importa a config do perfil de quem instala para o serviço (`--import-config`): ID e par de chaves do portátil
 dessa conta passam para o instalado.
 
