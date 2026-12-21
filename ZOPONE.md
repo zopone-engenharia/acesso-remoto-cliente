@@ -11,7 +11,7 @@
 | `flutter/lib/desktop/pages/desktop_setting_page.dart` | "Sobre": link do fonte deste repositório e aviso de modificação, no lugar dos links do site do RustDesk |
 | `flutter/windows/runner/Runner.rc`, `Cargo.toml`, `libs/portable/Cargo.toml` | versão do exe: produto e descrição "Acesso Remoto Zopone", empresa Zopone |
 | `res/icon.ico`, `res/tray-icon.ico`, `flutter/windows/runner/resources/app_icon.ico`, `flutter/assets/icon.svg` | ícone da Zopone (o `zopone.ico` e o `zopone-favicon.svg` do instalador Acesso Remoto Zopone) |
-| `src/core_main.rs` | `--silent-install` funciona mesmo com `disable-installation` (a tela continua sem instalar; a linha de comando, que exige admin, é o caminho do instalador Acesso Remoto Zopone 3.0). `--connect` sem `--password` lê a senha de `ZOPONE_RD_SENHA` (`v1.4.9-zopone.3`) |
+| `src/core_main.rs` | `--silent-install` funciona mesmo com `disable-installation` (a tela continua sem instalar; a linha de comando, que exige admin, é o caminho do instalador Acesso Remoto Zopone 3.0). `--connect` sem `--password` lê a senha de `ZOPONE_RD_SENHA` (`v1.4.9-zopone.3`). `--zopone-set-senha <senha>`: grava a senha permanente do RustDesk instalado **sem admin** pela IPC do serviço (o app de PC do SmartCIC invoca; só o próprio exe instalado passa a IPC), ajusta `approve-mode`/`verification-method` e sai com 0=feito/1=falhou (`v1.4.9-zopone.4`, SCIC-433) |
 | `src/updater.rs` | `check_update()` não faz nada: o cliente instalado nunca baixa o RustDesk oficial por cima de si (`v1.4.9-zopone.3`) |
 | `.github/` | só o workflow `zopone-windows.yml` e o `third-party-RustDeskTempTopMostWindow.yml` que ele usa |
 

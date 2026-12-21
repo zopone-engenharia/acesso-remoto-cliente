@@ -450,6 +450,36 @@ pub fn core_main() -> Option<Vec<String>> {
                 }
             }
             return None;
+        } else if args[0] == "--zopone-set-senha" {
+            // Zopone (SCIC-433): o app de PC do SmartCIC grava a senha permanente do RustDesk INSTALADO sem admin. A IPC do
+            // servico (`\\.\pipe\RustDesk\query`) so aceita um cliente que seja o MESMO exe do servidor e na mesma sessao
+            // (ipc/auth.rs); o app e outro exe, nao passa, por isso ele nos invoca: o proprio rustdesk.exe instalado, rodado
+            // na sessao do usuario, passa. Sem `is_root` de proposito: a IPC ja e o limite de seguranca (igual a tela de
+            // Ajustes trocando a senha sem admin). Alem da senha, poe approve-mode no padrao (clique OU senha) e
+            // verification-method na senha permanente, para a TI entrar sem aceite. Codigo de saida (a release e
+            // windows_subsystem="windows", sem console: o app le o codigo, nao o stdout): 0 = feito, 1 = falhou (o app cai no
+            // aceite, sem registrar senha). A senha nunca aparece na linha de comando do tecnico: fica so nesta chamada local.
+            if is_cli_setting_change_disabled() || config::Config::is_disable_change_permanent_password() {
+                println!("Settings are disabled!");
+                std::process::exit(1);
+            }
+            if args.len() == 2 && crate::platform::is_installed() {
+                match crate::ipc::set_permanent_password(args[1].to_owned()) {
+                    Ok(()) => {
+                        crate::ipc::set_option("approve-mode", "");
+                        crate::ipc::set_option("verification-method", "use-permanent-password");
+                        println!("Done!");
+                        std::process::exit(0);
+                    }
+                    Err(err) => {
+                        println!("{err}");
+                        std::process::exit(1);
+                    }
+                }
+            } else {
+                println!("Installation required!");
+                std::process::exit(1);
+            }
         } else if args[0] == "--set-unlock-pin" {
             if config::Config::is_disable_unlock_pin() {
                 println!("Unlock PIN is disabled!");
